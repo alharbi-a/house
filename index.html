@@ -368,7 +368,7 @@ const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: '
 const size = q => (/^mat/.test(q.id) ? `${q.h} cm thick` : [q.w, q.n.endsWith('picture') ? 0 : q.d, q.n.endsWith('rug') ? 0 : q.h].filter(Boolean).map(Math.round).join(' × ') + ' cm').replaceAll(' ', '\u00a0'); // width × depth × height
 const about = q => `${q.v[0].toUpperCase() + q.v.slice(1)}. ${size(q)}`;
 const shop = q => { const a = el('a', '', q.n); a.href = q.u; a.target = '_blank'; a.rel = 'noopener'; return a; };
-const when = q => `Price seen ${day(q.seen)}` + (q.sale ? `, offer ends ${q.sale}` : '');
+const when = q => `Price seen ${day(q.seen)}` + (q.sale ? `, offer ends ${q.sale}` : '') + (q.online === false ? '. Could not be ordered online that day, ask a branch' : '');
 for (const id in window.Products) window.Products[id].id = id;
 function closer(box) { const b = el('button', 'x', '×'); b.setAttribute('aria-label', 'Close'); b.onclick = () => { box.classList.remove('on'); cvs.focus({ preventScroll: true }); }; return b; }
 function fillList() {
