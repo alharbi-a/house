@@ -1,6 +1,11 @@
 // The apartment, traced from the drawing. Plan coordinates are drawing pixels: 35.7 px = 1 metre.
-// Heights are metres. The same file feeds the page and the offline light bake.
+// Heights are metres. The same file feeds the page and the offline light bake (tools/bake.js).
+// buildPlan(mode) returns the apartment with one of three sets of furniture:
+//   real   products on sale in Riyadh, at their listed sizes (products.js)
+//   drawn  the furniture on the architect's drawing
+//   none   walls, doors, curtains, fitted kitchen and bathrooms only
 (function (root) {
+const Products = root.Products || require('./products.js').Products;
 const S = 1 / 35.7, CX = 211, CZ = 380, H = 3.0, cm = 0.357;
 const X = p => (p - CX) * S, Z = p => (p - CZ) * S;
 
@@ -58,14 +63,28 @@ const windows = [
 const C = { wall: '#f0ebe2', ceil: '#f7f5f1', oak: '#c39b6e', tile: '#d9d5cd', conc: '#a8a6a0', walnut: '#7d5638', white: '#efede8', navy: '#2f5273',
   sand: '#d3c5af', linen: '#ece5d8', stone: '#e6e2da', black: '#1d1f22', steel: '#aeb3b6', clay: '#b4654a', green: '#4e6b3f', brass: '#b08d4f', ivory: '#f5f1ea', grey: '#8d9297' };
 
+// wall colours: tiles in the wet rooms, a quiet colour elsewhere. face is the box face, m a point on it in metres
+const px = x => x / S + CX, pz = z => z / S + CZ;
+function wallPaint(face, m) {
+  const z = zoneAt(px(m[0] + (face === 0 ? .04 : face === 1 ? -.04 : 0)), pz(m[2] + (face === 4 ? .04 : face === 5 ? -.04 : 0)));
+  if (!z) return ['#cbbfa9', 'plain']; if (/bath|wc|wash/.test(z.id)) return ['#e3dfd7', 'tiles'];
+  return [{ majlis: '#e9dfcd', bed2: '#e3e6e4', bed1: '#e2e7ea', master: '#ece3d6', kitchen: '#f1eee8' }[z.id] || '#f0ebe2', 'plain'];
+}
+
+function buildPlan(mode) {
+const drawn = mode === 'drawn', real = mode === 'real';
+let pid, piece; // product and piece being built, so the viewer can tell what was tapped
+const placed = []; // every product put in a room: { id, room }
+const place = (id, x, z) => { pid = id; piece = placed.length; placed.push({ id, room: (zoneAt(x, z) || zoneAt(x + 6, z) || zoneAt(x - 6, z) || zoneAt(x, z - 6) || zoneAt(x, z + 6)).id }); };
+const props = () => { pid = piece = undefined; }; // things on show that are not part of a product
 const items = [], lights = [], solid = [], mirrors = [], glass = [];
 function box(x0, z0, x1, z1, y0, y1, c, m, o) {
-  const p = Object.assign({ s: 'box', a: [X(Math.min(x0, x1)), y0, Z(Math.min(z0, z1))], b: [X(Math.max(x0, x1)), y1, Z(Math.max(z0, z1))], c: C[c] || c, m: m || 'plain', r: 0, occ: 1 }, o);
+  const p = Object.assign({ s: 'box', a: [X(Math.min(x0, x1)), y0, Z(Math.min(z0, z1))], b: [X(Math.max(x0, x1)), y1, Z(Math.max(z0, z1))], c: C[c] || c, m: m || 'plain', r: 0, occ: 1, pid, piece }, o);
   items.push(p); return p;
 }
 const block = (x0, z0, x1, z1) => solid.push([X(Math.min(x0, x1)), Z(Math.min(z0, z1)), X(Math.max(x0, x1)), Z(Math.max(z0, z1))]);
 // round shapes are centred at px,pz with radii in metres
-const cyl = (px, pz, y0, y1, rx, rz, c, o) => { const p = Object.assign({ s: 'cyl', a: [X(px) - rx, y0, Z(pz) - rz], b: [X(px) + rx, y1, Z(pz) + rz], c: C[c] || c, m: 'plain', top: 1, occ: 1 }, o); items.push(p); return p; };
+const cyl = (px, pz, y0, y1, rx, rz, c, o) => { const p = Object.assign({ s: 'cyl', a: [X(px) - rx, y0, Z(pz) - rz], b: [X(px) + rx, y1, Z(pz) + rz], c: C[c] || c, m: 'plain', top: 1, occ: 1, pid, piece }, o); items.push(p); return p; };
 const ball = (px, pz, y0, y1, rx, rz, c, o) => { const p = cyl(px, pz, y0, y1, rx, rz, c, o); p.s = 'ball'; return p; };
 // local frame: u runs along the width, v from the back towards the front
 function frame(x0, z0, x1, z1, d) {
@@ -129,7 +148,7 @@ for (const w of [...walls, ...windows.filter(w => w[4] > .1)]) {
 for (let z = 476; z < 571; z += 5.35) box(34, z, 70, Math.min(572, z + 5.05), 0, .022, '#a9835c', 'wood');
 glass.push({ q: [31, 475, 31, 561], y0: .1, y1: 1.06 }); box(29.6, 475, 32.4, 561, 1.06, 1.1, 'black'); box(30, 475, 32, 561, .06, .1, 'black'); for (const z of [475, 503.4, 531.8, 560]) box(30.3, z, 31.7, z+1, 0, 1.06, 'black'); block(28, 475, 34, 561);
 for (let y = .08; y < 1.3; y += .11) box(34, 474, 70, 475, y, y + .075, 'walnut', 'wood'); for (const x of [34, 51.4, 68.8]) box(x, 473, x+1.2, 474, 0, 1.32, 'black'); block(34, 454, 70, 475.5);
-cyl(41, 565, .022, .36, .13, .13, 'clay', { top: 1.2 }); items.push({ s: 'plant', a: [X(41)-.3, .32, Z(565)-.3], b: [X(41)+.3, 1.25, Z(565)+.3], c: C.green, m: 'plain', occ: 0 }); block(36, 560, 46, 572);
+if (drawn) { cyl(41, 565, .022, .36, .13, .13, 'clay', { top: 1.2 }); items.push({ s: 'plant', a: [X(41)-.3, .32, Z(565)-.3], b: [X(41)+.3, 1.25, Z(565)+.3], c: C.green, m: 'plain', occ: 0 }); block(36, 560, 46, 572); }
 box(36, 456, 68, 471, .1, .9, 'white'); cyl(52, 471.6, .2, .8, .28, .01, 'black', { occ: 0 });
 
 /* ---------- furniture ---------- */
@@ -203,6 +222,7 @@ function shower(x, z0, z1, xEnd, head) { glass.push({ q: [x, z0, x, z1], y0: .02
   cyl(head[0], head[1], 2.12, 2.14, .13, .13, 'brass', { occ: 0 }); box(head[0]-.4, head[1], head[0]+.4, head[2], 2.14, 2.165, 'brass', 'plain', { occ: 0 });
   box(head[0]-.4, head[2] > head[1] ? head[2]-1 : head[2]+1, head[0]+.4, head[2], .95, 2.165, 'brass', 'plain', { occ: 0 }); block(x-1, z0, x+1, z1); }
 
+if (drawn) {
 // majlis
 rug(98, 612, 188, 684, 'rugA'); sofa(77, 634, 105, 688, 'e', 2, 'navy'); sofa(181, 623, 209, 688, 'w', 2, 'navy'); sofa(106, 689, 179, 717, 'n', 3, 'navy');
 box(132, 622, 156, 664, .34, .39, 'stone', 'marble', { r: .02 }); for (const [x, z] of [[135,625],[152,625],[135,660],[152,660]]) box(x, z, x+1.2, z+1.2, 0, .34, 'brass'); block(132, 622, 156, 664);
@@ -210,8 +230,10 @@ cyl(141, 637, .39, .41, .11, .11, 'brass'); cyl(148, 651, .39, .6, .05, .05, 'cl
 for (const x of [79, 186]) { box(x, 692, x+22, 714, .46, .5, 'walnut', 'wood'); box(x+2, 694, x+20, 712, .05, .46, 'walnut', 'wood'); lamp(x+11, 703, .5, 1); block(x, 692, x+22, 714); }
 box(110, 583, 174, 594, .18, .5, 'walnut', 'wood'); tv(121, 583.4, 163, 584.8, .85, 1.55); block(110, 583, 174, 594); plant(82, 594, 1.55);
 art(118, 717, 167, 719, 1.25, 1.95, 'n', 'artA');
+}
 // guest wash and WC
 basin(217, 702, 255, 719, 'n', 26); toilet(285, 703, 'n');
+if (drawn) {
 // entrance
 art(330, 635, 362, 637, 1.2, 1.9, 'n', 'artB'); box(326, 627.5, 366, 637, .78, .82, 'walnut', 'wood'); box(327, 629, 328.4, 637, 0, .78, 'black'); box(363.6, 629, 365, 637, 0, .78, 'black'); block(326, 627.5, 366, 637); cyl(334, 632, .82, 1.08, .06, .06, 'clay', { top: .55 });
 // living
@@ -229,6 +251,7 @@ ball(302, 500, .755, .87, .16, .16, 'clay');
 box(368, 467, 391.5, 549, .15, .82, 'walnut', 'wood'); for (let i = 0; i < 4; i++) box(367.4, 467.4+i*20.4, 368, 487.4+i*20.4, .18, .8, 'walnut', 'wood'); lamp(380, 479, .82, 1); lamp(380, 537, .82, 1); block(367, 467, 392, 549);
 art(390, 492, 392, 524, 1.2, 2.0, 'w', 'artA'); wardrobe(317, 557, 368, 577, 'n', 3, 'white', 'plain');
 for (const x of [285, 319]) { cyl(x, 500, 1.65, 1.88, .17, .17, 'black', { occ: 0, top: .35 }); cyl(x, 500, 1.655, 1.665, .15, .15, 'ivory', { occ: 0, glow: 1 }); cyl(x, 500, 1.88, 3, .006, .006, 'black', { occ: 0 }); lights.push({ p: [X(x), 1.62, Z(500)], t: 'down', i: .75, day: .5, r: .1 }); }
+}
 // kitchen: base run, worktop, wall units
 { const base = (x0, z0, x1, z1, d, n) => { const f = frame(x0, z0, x1, z1, d); f.box(0, 0, f.w, f.d-2.5, 0, .1, 'black'); f.box(0, 0, f.w, f.d-1.2, .1, .87, 'white'); const w = f.w/n; for (let i = 0; i < n; i++) { f.box(i*w+.1, f.d-1.2, (i+1)*w-.1, f.d-.5, .11, .82, 'navy'); f.box(i*w+w/2-3, f.d-.5, i*w+w/2+3, f.d, .74, .755, 'brass'); } block(x0, z0, x1, z1); };
   const wall = (x0, z0, x1, z1, d, n) => { const f = frame(x0, z0, x1, z1, d); f.box(0, 0, f.w, f.d-.7, 1.48, 2.3, 'white'); const w = f.w/n; for (let i = 0; i < n; i++) f.box(i*w+.1, f.d-.7, (i+1)*w-.1, f.d, 1.47, 2.29, 'white'); };
@@ -242,6 +265,7 @@ for (const x of [285, 319]) { cyl(x, 500, 1.65, 1.88, .17, .17, 'black', { occ: 
   box(308, 318, 323, 347, 1.62, 1.7, 'steel'); box(315, 326, 323, 339, 1.7, 3, 'steel');
   box(242, 421.5, 264.6, 443, .03, 1.95, 'steel', 'gloss', { r: .015 }); box(242.4, 420.8, 264.2, 421.5, .75, 1.93, 'steel', 'gloss'); box(242.4, 420.8, 264.2, 421.5, .06, .73, 'steel', 'gloss'); box(244, 419.9, 245, 420.8, .9, 1.5, 'black'); block(230, 421, 265, 443);
   box(230, 421.5, 241.6, 443, 0, 2.3, 'white'); cyl(277, 435, .91, 1.13, .09, .07, 'steel', { occ: 1 }); cyl(295, 436, .91, 1.06, .05, .05, 'clay'); cyl(299, 436, .91, 1.02, .05, .05, 'stone'); box(238, 255, 246, 257, .91, 1.2, 'walnut', 'wood'); }
+if (drawn) {
 // storage: shelving is my addition, the drawing leaves the room empty
 for (const y of [.12, .62, 1.12, 1.62, 2.1]) box(377.5, 300, 391.5, 400, y, y+.03, 'walnut', 'wood'); for (const z of [300, 349.5, 399]) box(377.5, z, 378.5, z+1, 0, 2.2, 'black'); for (const z of [300, 349.5, 399]) box(390.5, z, 391.5, z+1, 0, 2.2, 'black'); block(377, 300, 392, 401);
 [[305,16,.15,.3,'sand'],[327,14,.15,.36,'clay'],[356,18,.15,.32,'sand'],[380,14,.15,.28,'navy'],[308,14,.65,.26,'navy'],[330,16,.65,.3,'sand'],[358,14,.65,.24,'white'],[376,16,.65,.34,'sand'],[306,18,1.15,.28,'white'],[332,12,1.15,.33,'clay'],[360,20,1.15,.26,'sand'],[310,16,1.65,.3,'sand'],[352,14,1.65,.28,'navy']].forEach(([z, w, y, h, c]) => box(379.5, z, 390, z+w, y, y+h, c, 'fabric', { r: .012 }));
@@ -258,9 +282,122 @@ art(355, 122, 357, 158, 1.2, 1.95, 'w', 'artC');
     const cs = ['navy','ivory','sand','clay','grey','white','navy','stone']; for (let u = 2.4, i = seed; u < f.w-4; u += 2.3, i++) { if (Math.abs(u+1-f.w/2) < 2.2 || i % 9 === 4) continue; f.box(u, 3.5, u+1.7, f.d-3.5, .95-(i*37%5)*.07, 1.88, cs[i*5%8], 'fabric', { r: .018 }); }
     for (let u = 3, i = seed; u < f.w-7; u += 8, i++) { f.box(u, 5, u+5, f.d-3, .45, .55+(i%3)*.04, cs[(i*3+2)%8], 'fabric', { r: .02 }); f.box(u, 5, u+6, f.d-2, 2.08, 2.26+(i%2)*.08, i%2 ? 'sand' : 'stone', 'fabric', { r: .012 }); } block(x0, z0, x1, z1); };
   rail(362.3, 45, 430, 65, 's', 0); rail(431.5, 66, 452, 114.8, 'w', 3); box(431, 45, 452, 65.6, 0, 2.5, 'walnut', 'wood'); block(430, 45, 452, 66); }
+}
 // bathrooms
 basin(362.5, 162.5, 383, 181, 'n', 17); toilet(400, 181, 'n'); shower(424, 125, 158, 452, [438, 172, 181]);
 basin(236, 188, 257, 204, 's', 17); toilet(276, 188, 's'); shower(296, 208, 246.5, 323, [309, 199, 188]);
+
+/* ---------- real furniture ---------- */
+// Each piece is drawn from its listed width, depth and height. at(id, x, z, facing) puts the back left corner of a
+// product at a plan position; the returned part() takes centimetres: left, back, right, front, bottom, top.
+function furnish() {
+  const oak = '#6a4a35', beige = '#d8cbb6', linen = '#cfc4b2', walnut = '#8a6244', effect = '#5d4333', white = '#f2f1ed', cloud = '#ece7dc';
+  function at(id, x, z, dir, open) {
+    const q = Products[id], side = dir === 'e' || dir === 'w', f = frame(x, z, x + (side ? q.d : q.w) * cm, z + (side ? q.w : q.d) * cm, dir);
+    place(id, f.pt(f.w / 2, f.d / 2)[0], f.pt(f.w / 2, f.d / 2)[1]); if (!open) block(x, z, x + (side ? q.d : q.w) * cm, z + (side ? q.w : q.d) * cm);
+    const part = (u0, v0, u1, v1, y0, y1, c, m, r, o) => f.box(u0 * cm, v0 * cm, u1 * cm, v1 * cm, y0 / 100, y1 / 100, c, m, Object.assign(r ? { r } : {}, o));
+    part.pt = (u, v) => f.pt(u * cm, v * cm); part.w = q.w; part.d = q.d; part.h = q.h;
+    part.legs = (h, c, t = 4, i = 3) => { for (const u of [i, q.w - i - t]) for (const v of [i, q.d - i - t]) part(u, v, u + t, v + t, 0, h, c, 'wood'); };
+    return part;
+  }
+  const flat = (id, x, z, dir, m) => { const p = at(id, x, z, dir, 1); p(0, 0, p.w, p.d, 0, p.h, '#ffffff', m, 0, { fit: 1 }); };
+  const picture = (id, x, z, y, dir, m) => { const p = at(id, x, z, dir, 1); p(0, 0, p.w, p.d - .4, y, y + p.h, id === 'seine' || id === 'nazare' ? '#c9a97c' : 'black'); p(1, p.d - .4, p.w - 1, p.d, y + 1, y + p.h - 1, '#ffffff', m, 0, { fit: 1 }); };
+  function lampOn(id, x, z, y) { // x,z = centre
+    place(id, x, z); const q = Products[id], r = q.w / 200, top = y + q.h / 100, sh = id === 'blidvader' ? .24 : .2, light = top - sh / 2;
+    if (id === 'blidvader') { ball(x, z, y, y + .25, .085, .085, 'ivory', { occ: 0 }); cyl(x, z, y + .24, top - sh, .012, .012, 'brass', { occ: 0 }); }
+    else { cyl(x, z, y, y + .02, .075, .075, 'brass', { occ: 0 }); cyl(x, z, y + .02, top - sh, .008, .008, 'brass', { occ: 0 }); }
+    cyl(x, z, top - sh, top, r, r, id === 'blidvader' ? '#eadcc4' : 'ivory', { occ: 0, glow: 1, top: .8, cap: 0 });
+    lights.push({ p: [X(x), light, Z(z)], t: 'lamp', i: id === 'blidvader' ? .6 : .42, day: 0 });
+  }
+  function plantIn(id, x, z, leaf) { // stands in its own small nursery pot
+    place(id, x, z); const h = Products[id].h / 100; cyl(x, z, 0, .17, .08, .08, '#2b2c2e', { top: 1.18 }); cyl(x, z, .16, h * .55, .012, .012, '#6b5138', { occ: 0 });
+    items.push({ s: 'plant', a: [X(x) - .34, h * .3, Z(z) - .34], b: [X(x) + .34, h, Z(z) + .34], c: leaf, m: 'plain', occ: 0, pid, piece }); block(x - 5, z - 5, x + 5, z + 5);
+  }
+  function lavie(x, z, dir) {
+    const p = at('lavie', x, z, dir), W = p.w, D = p.d;
+    p.legs(12, walnut, 4, 6); p(0, 0, W, D, 12, 28, beige, 'fabric', .03); p(0, 0, W, 20, 28, 66, beige, 'fabric', .07);
+    for (const u of [0, W - 17]) p(u, 0, u + 17, D, 28, 56, beige, 'fabric', .06);
+    for (const u of [17.5, W / 2 + .3]) { p(u, 18, u + W / 2 - 17.8, D + 1, 27, 43, beige, 'fabric', .055); p(u + 1, 16, u + W / 2 - 19, 34, 42, 74, beige, 'fabric', .075); }
+    for (const u of [22, W - 62]) p(u, 32, u + 40, 44, 43, 72, '#a98d6c', 'fabric', .06);
+  }
+  function chairT(x, z, dir) { // TONSTAD: wooden frame, slatted back, upholstered seat
+    const p = at('chair', x, z, dir), W = p.w, D = p.d;
+    for (const u of [0, W - 3.5]) { p(u, 0, u + 3.5, 3.5, 0, 88, oak, 'wood'); p(u, D - 4, u + 3.5, D - .5, 0, 43, oak, 'wood'); p(u + .5, 3.5, u + 3, D - 4, 37, 43, oak, 'wood'); }
+    p(3.5, D - 3.5, W - 3.5, D - 1, 37, 43, oak, 'wood'); p(1, 2, W - 1, D, 42, 47.5, linen, 'fabric', .02); for (const y of [58, 68, 78]) p(3.5, .8, W - 3.5, 2.6, y, y + 7, oak, 'wood');
+  }
+  function krylbo(id, x, z, dir) { // rounded low back on metal legs
+    const p = at(id, x, z, dir), W = p.w, D = p.d, c = id === 'krylboblue' ? '#4a6580' : '#b9a789';
+    for (const u of [7, W - 9.5]) for (const v of [7, D - 9.5]) p(u, v, u + 2.5, v + 2.5, 0, 41, 'black');
+    p(3, 4, W - 3, D, 40, 49, c, 'fabric', .04); p(4, 0, W - 4, 7, 47, 75, c, 'fabric', .035); for (const u of [0, W - 7]) p(u, 4, u + 7, 27, 47, 70, c, 'fabric', .035);
+  }
+  function bedding(p, w, l0, base, pillows, throwC) { // mattress top, duvet, pillows; l0 = where the mattress starts
+    const a = (p.w - w) / 2, b = p.w - a, top = base + 20;
+    p(a, l0, b, l0 + 200, base, top, 'ivory', 'fabric', .05); p(a - 2, l0 + 50, b + 2, l0 + 201, base + 4, top + 6, 'white', 'fabric', .06); p(a - 3, l0 + 135, b + 3, l0 + 185, base + 2, top + 8, throwC, 'fabric', .05);
+    const n = (w - 6) / pillows; for (let i = 0; i < pillows; i++) p(a + 4 + i * n, l0 + 3, a + 2 + (i + 1) * n, l0 + 42, top - 1, top + 13, 'white', 'fabric', .06);
+  }
+  function fabricBed(id, x, z, dir, w, foot, free, c, throwC) {
+    const p = at(id, x, z, dir), H = p.h, D = p.d, l0 = D - 203; p.legs(free, 'black', 5, 6);
+    p(0, 0, p.w, l0 - 1, free - 6, H, c, 'fabric', .04); p(0, l0 - 1, p.w, D, free, foot, c, 'fabric', .03); bedding(p, w, l0, foot - 8, 2, throwC); placed.push({ id: 'mat' + w, room: placed[placed.length - 1].room });
+  }
+  function woodBed(x, z, dir, throwC) { // RÅDMANSÖ
+    const p = at('radmanso', x, z, dir), W = p.w, D = p.d;
+    for (const u of [0, W - 5]) { p(u, 0, u + 5, 5, 0, 103, walnut, 'wood'); p(u, D - 5, u + 5, D, 0, 40, walnut, 'wood'); }
+    p(5, 1, W - 5, 4, 30, 98, walnut, 'wood'); p(0, 5, 3, D - 5, 20, 38, walnut, 'wood'); p(W - 3, 5, W, D - 5, 20, 38, walnut, 'wood'); p(5, D - 4, W - 5, D - 1, 20, 38, walnut, 'wood'); p(3, 5, W - 3, D - 5, 22, 26, walnut, 'wood'); bedding(p, 90, 10, 27, 1, throwC); placed.push({ id: 'mat90', room: placed[placed.length - 1].room });
+  }
+  function drawers(id, x, z, dir, n, c, foot, m = 'wood') { const p = at(id, x, z, dir), h = (p.h - foot - 3) / n; if (foot > 4) p.legs(foot, c); p(0, 0, p.w, p.d - 2, foot, p.h, c, m); for (let i = 0; i < n; i++) p(.6, p.d - 2, p.w - .6, p.d, foot + .8 + i * h, foot + (i + 1) * h, c, m); return p; }
+  function pax(x, z, dir) { const p = at('pax', x, z, dir); p(0, 0, 200, 57.8, 0, p.h, white); for (let i = 0; i < 4; i++) { p(i * 50 + .2, 57.8, i * 50 + 49.8, 60, 6, p.h - .4, white); const u = i % 2 ? i * 50 + 3 : i * 50 + 46; p(u, 60, u + 1.2, 62, 95, 112, 'steel'); } }
+  function micke(id, x, z, dir) { const p = at(id, x, z, dir), c = id === 'micke' ? white : '#3a302a', m = id === 'micke' ? 'plain' : 'wood', D = p.d, W = p.w; p(0, 0, W, D, 71.5, 75, c, m); p(0, 1, 2, D - 1, 0, 71.5, c, m); p(W - 2, 1, W, D - 1, 0, 71.5, c, m);
+    if (id === 'micke') { p(W - 37, 2, W - 2, D - 3, 22, 71.5, c, m); for (const y of [23, 47.5]) p(W - 36.5, D - 3, W - 2.5, D - 1, y, y + 23.5, c, m); } else { p(2, 2, W - 2, D - 4, 63, 71.5, c, m); for (const u of [2.5, W / 2 + .3]) p(u, D - 4, u + W / 2 - 3, D - 2, 63.5, 71, c, m); } p(2, 1, W - 2, 2.5, 40, 71, c, m); }
+
+  // majlis: three matching sofas facing one table
+  flat('jarnvag', 97.9, 619, 's', 'rugJ'); lavie(66, 615.8, 'e'); lavie(180.6, 615.8, 'w'); lavie(104.4, 688.8, 'n');
+  { const p = at('ugglerum', 127.4, 627, 'e'); p(0, 0, 130, 65, 40, 43, walnut, 'wood', .012); p(10, 8, 120, 10.5, 34, 40, walnut, 'wood'); p(10, 54.5, 120, 57, 34, 40, walnut, 'wood'); p.legs(40, walnut, 3.6, 7); props(); cyl(139, 641, .43, .45, .12, .12, 'brass'); cyl(139, 658, .43, .6, .045, .045, 'clay', { top: .6 }); }
+  for (const x of [72, 183.6]) { const p = at('lack', x, 695, 'n'); p(0, 0, 55, 55, 40, 45, '#3a302a', 'wood'); p.legs(40, '#3a302a', 5, 0); lampOn('blidvader', x + 9.8, 704.8, .45); }
+  function tonstadTv(x, z, dir) { const p = at('tonstadtv', x, z, dir), W = p.w, D = p.d; p(0, 0, W, D, 52, 54.9, oak, 'wood'); p(0, 0, W, D, 14, 17, oak, 'wood'); p(0, 0, W, 1.5, 17, 52, oak, 'wood'); for (const u of [0, 58, W - 60.5, W - 2.5]) p(u, 1, u + 2.5, D, 17, 52, oak, 'wood'); for (const u of [2.8, W - 57.7]) p(u, D - 2, u + 54.9, D, 17.4, 51.6, oak, 'wood'); p.legs(14, oak, 4, 4); }
+  tonstadTv(110.2, 583, 's'); props(); tv(121, 583.4, 163, 584.8, .85, 1.55); plantIn('fig', 82, 594, '#3f5f37'); picture('city', 117.5, 717.9, 125, 'n', 'artCity');
+  // entrance
+  { const p = at('console', 327, 625.6, 'n'), W = p.w, D = p.d; p(0, 0, W, D, 92, 95, white); p(2, 2, W - 2, D - 1.5, 76, 92, white); for (const u of [3, W / 2 + .5]) p(u, D - 1.5, u + W / 2 - 3.5, D - .5, 77, 91, white); for (const u of [17, W - 35]) p(u + 8, D - .5, u + 10, D + 1, 83, 85, 'black'); p(3, 3, W - 3, D - 3, 16, 19, white); p.legs(76, white, 4.5, 1); }
+  picture('shapes', 335.6, 635.9, 122, 'n', 'artShapes');
+  // living: the return of the corner sofa turns its back on the dining table
+  flat('stoense', 87, 479, 's', 'rugS');
+  { const p = at('ekholma', 100, 450.5, 's', 1), c = '#cdbfa8', W = 236, L = 195, D = 95; block(100, 450.5, 100 + W * cm, 450.5 + D * cm); block(100 + (W - D) * cm, 450.5, 100 + W * cm, 450.5 + L * cm);
+    for (const [u, v] of [[4, 4], [4, D - 8], [W - 8, 4], [W - 8, L - 8], [W - D + 4, L - 8], [W - D + 4, D - 8]]) p(u, v, u + 4, v + 4, 0, 15, walnut, 'wood');
+    p(0, 0, W, D - 1, 15, 31, c, 'fabric', .03); p(W - D + 1, D - 6, W, L, 15, 31, c, 'fabric', .03); p(0, 0, W, 17, 30, 70, c, 'fabric', .06); p(W - 17, 10, W, L, 30, 70, c, 'fabric', .06); p(0, 0, 9, D, 30, 62, c, 'fabric', .04);
+    for (const [a, b] of [[9.5, 75], [75.5, 141]]) { p(a, 15, b, D, 30, 49, c, 'fabric', .055); p(a + 1, 14, b - 1, 36, 48, 92, c, 'fabric', .08); }
+    p(141.5, 15, W - 15, D, 30, 49, c, 'fabric', .055); p(143, 14, W - 38, 36, 48, 92, c, 'fabric', .08); p(W - D, D + .5, W - 15, L, 30, 49, c, 'fabric', .055); p(W - 36, 38, W - 14, D - 1, 48, 92, c, 'fabric', .08); p(W - 36, D + 1, W - 14, L - 2, 48, 92, c, 'fabric', .08); }
+  { const p = at('tonstadct', 106, 495, 's'); p(0, 0, 84, 82, 31, 35, oak, 'wood', .01); p(6, 6, 78, 76, 20, 22.5, oak, 'wood'); for (const u of [3, 77]) for (const v of [3, 75]) p(u, v, u + 4, v + 4, 0, 31, oak, 'wood'); props(); cyl(117, 505, .35, .37, .11, .11, 'stone'); }
+  { const p = at('besta', 106, 562, 'n'), W = p.w; p(0, 0, W, 40, 0, 38, white); for (let i = 0; i < 3; i++) p(i * 60 + .2, 40, i * 60 + 59.8, 42, .4, 37.6, white); }
+  props(); tv(114, 575.4, 162, 577, .8, 1.58); plantIn('fig', 91, 567, '#3f5f37'); plantIn('olive', 239, 461, '#6d7d5a');
+  // dining: table for eight, with two of the chairs at the ends
+  { const p = at('table', 266.3, 484.8, 's'), W = p.w, D = p.d; p(0, 0, W, D, 72, 75, oak, 'wood', .008); p(14, 10, W - 14, 12.5, 64, 72, oak, 'wood'); p(14, D - 12.5, W - 14, D - 10, 64, 72, oak, 'wood'); p.legs(72, oak, 7, 5); props(); ball(302, 500, .75, .86, .15, .15, 'clay'); }
+  for (const x of [271.5, 294.5, 317.5]) { chairT(x, 472.5, 's'); chairT(x, 510.4, 'n'); } chairT(252.5, 492.5, 'e'); chairT(334.4, 492.5, 'w');
+  { const p = at('sideboard', 375.1, 478.5, 'w'), W = p.w, D = p.d, e = (W - 1) / 2; p(0, 0, W, D - 2, 13, 89.9, oak, 'wood'); for (const u of [.4, W / 2 + .2]) { p(u, D - 2, u + e, D, 13.4, 68, oak, 'wood'); p(u, D - 2, u + e, D, 68.6, 87, oak, 'wood'); } p.legs(13, oak, 5, 3); lampOn('blidvader', 383.5, 486, .9); }
+  picture('seine', 390.9, 478.6, 125, 'w', 'artSeine');
+  { const p = at('brimnes', 322, 559, 'n'); p(0, 0, 117, 48, 0, 190, white); for (let i = 0; i < 3; i++) { p(i * 39 + .2, 48, i * 39 + 38.8, 50, 6, 189.6, white); p(i === 1 ? 43 : i * 39 + (i ? 3 : 35), 50, (i === 1 ? 43 : i * 39 + (i ? 3 : 35)) + 1.2, 52, 90, 104, 'steel'); } }
+  for (const x of [284, 320]) { place('ranarp', x, 500); cyl(x, 500, 1.62, 1.8, .19, .19, 'black', { occ: 0, top: .3 }); cyl(x, 500, 1.8, 1.87, .045, .045, 'brass', { occ: 0 }); cyl(x, 500, 1.625, 1.635, .165, .165, 'ivory', { occ: 0, glow: 1 }); cyl(x, 500, 1.87, H, .005, .005, 'black', { occ: 0 }); lights.push({ p: [X(x), 1.6, Z(500)], t: 'down', i: .75, day: .5, r: .1 }); }
+  // storage
+  for (const z of [296, 325, 354]) { const p = at('jonaxel', 378.3, z, 'w'), W = p.w, D = p.d; for (const u of [0, W - 2]) for (const v of [0, D - 2]) p(u, v, u + 2, v + 2, 0, 160, white); for (const y of [8, 57, 106, 156]) p(0, 0, W, D, y, y + 2.5, white); }
+  // bedroom
+  flat('vaxelfel', 55, 190, 's', 'rugV'); fabricBed('ramnefjall', 65, 153.5, 's', 160, 43, 22, '#d3c6b1', 'navy'); for (const x of [49, 128.8]) { drawers('storklinta', x, 153.5, 's', 2, effect, 4); lampOn('arstid', x + 7.1, 161, .53); }
+  pax(155.4, 153.5, 'w'); micke('micke', 71, 277.1, 'n'); krylbo('krylboblue', 77, 257, 's'); picture('nazare', 80.5, 293.9, 122, 'n', 'artWave');
+  // twin bedroom
+  woodBed(46, 364.3, 'n', 'clay'); woodBed(101, 364.3, 'n', 'clay'); drawers('storklinta', 83.9, 425, 'n', 2, effect, 4); lampOn('arstid', 91, 435, .53);
+  pax(155.4, 371.4, 'w'); micke('micke', 71, 301.2, 's'); krylbo('krylboblue', 77, 321, 'n'); picture('leaf', 73.7, 301, 105, 's', 'artLeaf');
+  // master
+  flat('stoense300', 218, 82, 's', 'rugS'); fabricBed('idanas', 238, 45.3, 's', 180, 42, 21, '#cdbfa8', 'clay');
+  for (const x of [221.5, 307]) { const p = at('tonstadbed', x, 45.3, 's'); p(0, 0, 40, 38, 36, 59, oak, 'wood'); p(1, 38, 39, 40, 37, 56.5, oak, 'wood'); p(1, 1, 39, 38, 11, 14, oak, 'wood'); p.legs(36, oak, 3.5, 0); lampOn('arstid', x + 7.1, 52, .59); }
+  micke('micke142', 290, 163, 'n'); krylbo('krylbobeige', 305, 143.5, 's'); props(); tv(247, 179.6, 288, 181, .95, 1.65); picture('seine', 355.9, 119, 120, 'w', 'artSeine');
+  // dressing room
+  { const p = at('elvarli', 362.5, 45.2, 's'), W = p.w, D = p.d; for (const u of [0, W / 2 - 1.5, W - 3]) p(u, D / 2 - 2, u + 3, D / 2 + 2, 0, 221, white); const L = [3, W / 2 - 1.5], R = [W / 2 + 1.5, W - 3];
+    for (const y of [195, 88]) p(L[0], 0, L[1], D, y, y + 2, white); for (const y of [210, 105, 62, 12]) p(R[0], 0, R[1], D, y, y + 2, white); for (const y of [14, 36]) { p(R[0], 1, R[1], D - 2, y, y + 20, white); p(R[0], D - 2, R[1], D - .5, y, y + 20.5, white); }
+    p(L[0], D / 2 - 1.2, L[1], D / 2 + 1.2, 186, 188.4, white); p(L[0], D / 2 - 1.2, L[1], D / 2 + 1.2, 79, 81.4, white); p(R[0], D / 2 - 1.2, R[1], D / 2 + 1.2, 201, 203.4, white);
+    props(); const cs = ['navy', 'ivory', 'sand', 'clay', 'grey', 'white', 'stone']; for (const [a, b, top, len] of [[L[0], L[1], 184, 82], [L[0], L[1], 77, 66], [R[0], R[1], 199, 84]]) for (let u = a + 5, i = 0; u < b - 7; u += 6.4, i++) if (i % 7 !== 5) p(u, 8, u + 4.6, D - 8, top - len + (i * 37 % 5) * 4, top, cs[(i * 5 + a | 0) % 7], 'fabric', .018); }
+  { const p = at('boaxel', 437.6, 68, 'w'), W = p.w, D = p.d; for (const u of [0, 61.4, W - 2]) p(u, 0, u + 2, 2.5, 0, 200, white); for (const y of [198, 150, 105]) p(2, 1, 61, D, y, y + 1.6, white); for (const y of [198, 95]) p(63.4, 1, W - 2, D, y, y + 1.6, white);
+    for (let i = 0; i < 4; i++) { p(3, 2, 60, D - 1, 8 + i * 23, 20 + i * 23, '#dcdcd8'); } for (const y of [188, 85]) p(63.4, D / 2 - 1, W - 2, D / 2 + 1, y, y + 2, white);
+    props(); const cs = ['sand', 'white', 'navy', 'stone', 'clay', 'ivory']; for (const top of [186, 83]) for (let u = 68, i = 0; u < W - 8; u += 6.4, i++) p(u, 5, u + 4.6, D - 5, top - 62 - (i * 37 % 5) * 3, top, cs[(i * 5 + top) % 6], 'fabric', .018); for (const y of [151.6, 106.6]) for (const u of [8, 34]) p(u, 8, u + 21, D - 6, y, y + 14, u > 9 ? 'sand' : 'grey', 'fabric', .02); }
+  plantIn('olive', 41, 566, '#6d7d5a'); props(); // balcony
+}
+if (real) furnish();
 
 /* ---------- ceiling lights ---------- */
 for (const [x, z, i, day] of [[290,610,1,.8],[345,610,1,.8],[95,618,.8,.25],[180,612,.8,.35],[95,690,.8,.25],[178,690,.8,.25],[237,612,.8,.6],[236,676,.8,.8],[283,668,.8,.8],
@@ -283,5 +420,7 @@ const dims = (p, f) => { const e = [0, 1, 2].map(i => p.b[i] - p.a[i]); return f
   for (const c of all) { if (x + c.w + 1 > AT) { x = 1; y += row + 1; row = 0; } c.p.ch[c.f] = [x, y, c.w, c.h]; x += c.w + 1; row = Math.max(row, c.h); }
   AH = Math.ceil((y + row + 1) / 64) * 64;
 }
-root.Plan = { S, X, Z, H, rooms, zoneAt, walls, doors, windows, openings, items, lights, solid, mirrors, glass, C, AT, AH, RANGE: [2.6, 1.2], sun: [-.80, .46, .38], px: x => x / S + CX, pz: z => z / S + CZ };
+return { mode, placed, S, X, Z, H, rooms, zoneAt, wallPaint, walls, doors, windows, openings, items, lights, solid, mirrors, glass, C, AT, AH, RANGE: [2.6, 1.2], sun: [-.80, .46, .38], px, pz };
+}
+root.buildPlan = buildPlan;
 })(typeof window === 'undefined' ? module.exports : window);
