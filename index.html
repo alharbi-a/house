@@ -108,8 +108,8 @@ body.above #stick{display:none}
 <div id="tip" class="off"></div>
 
 <script src="products.js"></script>
-<script src="services.js?v=2"></script>
-<script src="plan.js?v=2"></script>
+<script src="services.js?v=3"></script>
+<script src="plan.js?v=3"></script>
 <script src="three.min.js"></script>
 <script>
 {
@@ -126,7 +126,7 @@ const got = [0, 0], tot = 1.3e6;
 const prog = i => n => { got[i] = n; const b = $('bar'); if (b) b.firstChild.style.width = Math.min(96, 4 + 92 * (got[0] + got[1]) / tot) + '%'; };
 // each furniture view has its own geometry and its own baked light, fetched the first time it is shown
 const VIEWS = { real: '-real', drawn: '', none: '-none' };
-const lightOf = v => Promise.all(['day', 'eve'].map((n, i) => pull(n + VIEWS[v] + '.webp?v=2', prog(i))));
+const lightOf = v => Promise.all(['day', 'eve'].map((n, i) => pull(n + VIEWS[v] + '.webp?v=3', prog(i))));
 
 async function boot(saved) {
   if (!window.THREE) return fail('The 3D library could not be loaded. Check the connection and reload.');

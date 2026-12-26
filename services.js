@@ -35,7 +35,7 @@ root.Services = [
   ['fan','kitchen',294,354,2.82,'d',1], ['fan','store',360,347,3,'d',1], ['fan','gbath',276,689,2.82,'d',0,bath], ['fan','bath',274,226,2.82,'d',0,bath], ['fan','mbath',402,161,2.82,'d',0,bath],
   // water
   ['water','kitchen',269,252,.5,'s',1,'Sink wall: valves and one drain outlet.',0], ['water','kitchen',312,443,.5,'n',1,'One hot and one cold valve.',0], ['water','kitchen',290,443,.5,'n',1,'One hot and one cold valve.',0],
-  ['drain','kitchen',290,272,0,'u',1,'Open, with no cover yet.'], ['drain','kitchen',266,272,0,'u',1,'Covered with a grate. The plan has only one drain here.',0],
+  ['drain','kitchen',290,272,0,'u',1,'The cover was off and lying beside it.'],
   ['drain','gbath',257,694,0,'u',0,bath], ['drain','bath',289,230.5,0,'u',0,bath], ['drain','mbath',418,163,0,'u',0,bath], ['drain','balcony',62,465.6,0,'u',0,'The balcony was not walked in the video.'],
   ['heat','gbath',233,671,2.7,'d',0,hidden], ['heat','bath',262,212,2.7,'d',0,hidden], ['heat','mbath',392,137,2.7,'d',0,hidden], ['heat','kitchen',283,273,2.7,'d',0,hidden],
   // switches, data, TV and boxes
