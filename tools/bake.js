@@ -7,7 +7,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bake-')), out = [];
 
 const lin = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
 // average brightness of the textures drawn in index.html
-const TEX = { floor: .74, tiles: .9, marble: .92, fabric: .82, wood: .72, slats: .6 };
+const TEX = { floor: .94, tiles: .9, marble: .92, fabric: .82, wood: .72, slats: .6 };
 const paint = (c, m) => lin(c).map(v => v * (TEX[m] || 1) * .9);
 const cutX = [], cutZ = []; for (const z of P.rooms) for (const q of z.r) { cutX.push(P.X(q[0]), P.X(q[2])); cutZ.push(P.Z(q[1]), P.Z(q[3])); }
 
