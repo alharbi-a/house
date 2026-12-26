@@ -2,7 +2,7 @@
 // checked against still frames of a video of the finished, empty apartment.
 // [type, room, x, z, height in metres, way it faces (n s e w, u = up, d = down), seen, note, onPlan]
 //   x and z are plan coordinates like in plan.js, on the wall face
-//   seen: 1 seen in the video, 0 on the plan but not filmed.  onPlan: 0 when no sheet shows it, otherwise left out
+//   seen: 1 seen in the video, 2 not filmed but confirmed by the owner, 0 on the plan but not filmed.  onPlan: 0 when no sheet shows it, otherwise left out
 (function (root) {
 const T = root.ServiceTypes = {
   s1: { n: 'Single socket', g: 'socket', k: '1' }, s2: { n: 'Double socket', g: 'socket', k: '2' },
@@ -16,20 +16,20 @@ root.ServiceGroups = { socket: 'Sockets', mech: 'Mechanical', elec: 'Other elect
 const bath = 'The door was closed in the video.', guess = 'A black plate beside the light switch. That it controls the air conditioner is a guess.', hidden = 'Above the ceiling, so it cannot be seen.';
 root.Services = [
   // sockets
-  ['s1','entrance',338,583,1.95,'s',0,'Inside the closed fibre box.'],
+  ['s1','entrance',338,583,1.95,'s',2,'Inside the closed fibre box.'],
   ['s2','majlis',137,583,1.2,'s',1,'TV wall.'], ['s2','majlis',211,708,.45,'w',1], ['s2','majlis',64,709,.45,'e',1,'Beside the window.'],
-  ['s1','gbath',216,698,1.2,'e',0,bath],
+  ['s1','gbath',216,698,1.2,'e',2,bath],
   ['s1','dining',379,449,.7,'s',1], ['s1','dining',392,549,.7,'w',1], ['s2','dining',315,449,.45,'s',1],
   ['s2','living',241,577,.45,'n',1,'Beside the entrance door.'], ['s2','living',120,577,1.2,'n',1,'TV wall.'], ['s2','living',80,484,.45,'e',1,'Beside the balcony door.'],
   ['s2','kitchen',314,252,1.2,'s',1,'Sink wall.'], ['s1','kitchen',323,358,1.2,'w',1,'Cooker wall.'], ['s1','kitchen',323,435,.7,'w',1], ['s1','kitchen',282,443,.7,'n',1], ['s2','kitchen',272,443,1.2,'n',1],
   ['s2','store',392,370,.45,'w',1],
   ['s2','bed2',126,301,.45,'s',1,'Behind the door.'], ['s1','bed2',177,347,.45,'w',1], ['s1','bed2',98,443,.45,'n',1],
   ['s1','bed1',123,153,.45,'s',1], ['s1','bed1',54,153,.45,'s',1], ['s2','bed1',51,295,.45,'n',1],
-  ['s1','bath',234,239,1.2,'e',0,bath],
+  ['s1','bath',234,239,1.2,'e',2,bath],
   ['s1','master',315,45,.45,'s',1], ['s1','master',221,45,.45,'s',1], ['s2','master',280,177,1.2,'n',1,'TV wall.'],
-  ['s1','dress',417,115,.45,'n',1], ['s1','mbath',362,154,1.2,'e',0,bath],
+  ['s1','dress',417,115,.45,'n',1], ['s1','mbath',362,154,1.2,'e',2,bath],
   // air conditioning and exhaust
-  ['ac','majlis',137.5,583,2.68,'s',1], ['ac','dining',320.5,449,2.68,'s',1,'About 0.6 m further from the living room than drawn, judged by eye.'], ['ac','bed2',89.5,301,2.68,'s',1], ['ac','bed1',89.5,295,2.68,'n',1], ['ac','master',270.5,177,2.68,'n',1,'About 1 m closer to the bedroom door than drawn, judged by eye.'],
+  ['ac','majlis',137.5,583,2.68,'s',1], ['ac','dining',320.5,449,2.68,'s',1,'About 0.6 m further from the living room than drawn. The owner confirmed it, the distance is by eye.'], ['ac','bed2',89.5,301,2.68,'s',1], ['ac','bed1',89.5,295,2.68,'n',1], ['ac','master',270.5,177,2.68,'n',1,'About 1 m closer to the bedroom door than drawn. The owner confirmed it, the distance is by eye.'],
   ['cas','kitchen',267,347,2.82,'d',1], ['acs','kitchen',287,443,1.2,'n',1,'White control panel with a screen.',0],
   ['acs','majlis',256,626.5,1.2,'w',1,guess,0], ['acs','living',249,577,1.2,'n',1,guess,0], ['acs','bed1',177,244.5,1.2,'w',1,guess,0], ['acs','bed2',177,354.5,1.2,'w',1,guess,0], ['acs','master',186,137,1.2,'e',1,guess,0],
   ['fan','kitchen',294,354,2.82,'d',1], ['fan','store',360,347,3,'d',1], ['fan','gbath',276,689,2.82,'d',0,bath], ['fan','bath',274,226,2.82,'d',0,bath], ['fan','mbath',402,161,2.82,'d',0,bath],
